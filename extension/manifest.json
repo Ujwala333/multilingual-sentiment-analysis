@@ -3,6 +3,11 @@
   "name": "Social Sentiment",
   "version": "1.0",
   "description": "Analyze sentiment of social media comments in real-time.",
+  "icons": {
+    "16": "icons/logo.png",
+    "48": "icons/logo.png",
+    "128": "icons/logo.png"
+  },
   "permissions": [
     "activeTab",
     "scripting",

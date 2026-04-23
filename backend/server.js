@@ -40,20 +40,21 @@ app.post('/api/analyze', async (req, res) => {
 
     try {
         const prompt = `
-            Task: Multilingual Sentiment Analysis
+            Task: Multilingual Sentiment Analysis & Engagement Insights
             Instructions: 
-            - Classify each of the following social media comments as "positive", "negative", or "neutral".
-            - You MUST handle English, Telugu, Tamil, Malayalam, Hindi, Urdu, and Romanized versions.
-            - Pay close attention to emojis and slang (e.g., "poli", "super", "irukku").
-            - Respond ONLY with a valid JSON array.
+            1. Classify each comment as "positive", "negative", or "neutral".
+            2. Handle English, Telugu, Tamil, Malayalam, Hindi, Urdu, and Romanized versions.
+            3. Provide a concise 2-3 sentence "overall_summary" of the general feedback and themes.
+            4. Suggest 3 "smart_replies" for the most engaging or representative comments. Each reply should be contextually relevant and helpful.
 
-            Examples:
-            - "I will forever acknowledge this channel... help of your lessons" -> {"sentiment": "positive"}
-            - "whenever i go to a place that doesn’t take apple pay... it’s such a drag" -> {"sentiment": "negative"}
-            - "liquid nitrogen ഇതുവരെ തീർന്നില്ലേ മച്ചാനെ" -> {"sentiment": "neutral"}
-            - "for now i need both apple pay and the physical credit card" -> {"sentiment": "neutral"}
+            Format: 
+            {
+              "analysis": [{"comment": "text", "sentiment": "positive|negative|neutral"}],
+              "overall_summary": "string",
+              "smart_replies": [{"original_comment": "text", "suggested_reply": "text"}]
+            }
 
-            Format: [{"comment": "text", "sentiment": "positive|negative|neutral"}]
+            Respond ONLY with a valid JSON object.
 
             Comments to analyze:
             ${JSON.stringify(comments)}
@@ -62,9 +63,11 @@ app.post('/api/analyze', async (req, res) => {
         const result = await model.generateContent(prompt);
         const responseText = result.response.text();
 
-        // Extract JSON from response (sometimes LLMs wrap in markdown blocks)
-        const jsonMatch = responseText.match(/\[[\s\S]*\]/);
-        const analysis = jsonMatch ? JSON.parse(jsonMatch[0]) : [];
+        // Extract JSON from response
+        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+        const data = jsonMatch ? JSON.parse(jsonMatch[0]) : { analysis: [], overall_summary: "", smart_replies: [] };
+        
+        const analysis = data.analysis || [];
 
         // Aggregate statistics
         const stats = {
@@ -87,6 +90,8 @@ app.post('/api/analyze', async (req, res) => {
         res.json({
             analysis,
             stats,
+            summary: data.overall_summary,
+            replies: data.smart_replies,
             insight: stats.total > 0 ? getInsight(stats) : "No valid comments analyzed."
         });
     } catch (error) {
