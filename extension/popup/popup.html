@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Sentiment Dashboard</title>
+    <link rel="stylesheet" href="popup.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo-area">
+                <img src="../icons/icon48.png" alt="Logo" class="logo">
+                <h1>Sentiment<span>Pulse</span></h1>
+            </div>
+            <div class="status-badge" id="platform-badge">Detecting...</div>
+        </header>
+
+        <main>
+            <div id="initial-view">
+                <div class="hero-card">
+                    <h2>Ready to Analyze?</h2>
+                    <p>Extract and visualize sentiment from real-time comments on this page.</p>
+                    <button id="analyze-btn" class="primary-btn">Analyze Comments</button>
+                </div>
+            </div>
+
+            <div id="loading-view" class="hidden">
+                <div class="loader-container">
+                    <div class="pulse-loader"></div>
+                    <p>Scraping comments...</p>
+                </div>
+            </div>
+
+            <div id="results-view" class="hidden">
+                <div class="stats-grid">
+                    <div class="stat-card positive">
+                        <span class="emoji">😊</span>
+                        <div class="stat-info">
+                            <span class="label">Positive</span>
+                            <span class="value" id="pos-val">0%</span>
+                        </div>
+                    </div>
+                    <div class="stat-card neutral">
+                        <span class="emoji">😐</span>
+                        <div class="stat-info">
+                            <span class="label">Neutral</span>
+                            <span class="value" id="neu-val">0%</span>
+                        </div>
+                    </div>
+                    <div class="stat-card negative">
+                        <span class="emoji">😡</span>
+                        <div class="stat-info">
+                            <span class="label">Negative</span>
+                            <span class="value" id="neg-val">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <div class="progress-bar">
+                        <div id="bar-pos" class="bar pos" style="width: 0%"></div>
+                        <div id="bar-neu" class="bar neu" style="width: 0%"></div>
+                        <div id="bar-neg" class="bar neg" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="insight-card">
+                    <h3>AI Insights</h3>
+                    <p id="insight-text">Most users are very supportive of this content.</p>
+                </div>
+
+                <button id="reset-btn" class="secondary-btn">New Analysis</button>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2024 SentimentPulse AI</p>
+        </footer>
+    </div>
+    <script src="popup.js"></script>
+</body>
+</html>
