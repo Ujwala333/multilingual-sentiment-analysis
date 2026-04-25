@@ -11,15 +11,11 @@
   "permissions": [
     "activeTab",
     "scripting",
-    "storage"
+    "storage",
+    "tabs"
   ],
   "host_permissions": [
-    "https://www.youtube.com/*",
-    "https://www.instagram.com/*",
-    "https://www.facebook.com/*",
-    "https://twitter.com/*",
-    "https://x.com/*",
-    "http://localhost/*"
+    "<all_urls>"
   ],
   "action": {
     "default_popup": "popup/popup.html"
@@ -27,11 +23,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.youtube.com/*",
-        "https://www.instagram.com/*",
-        "https://www.facebook.com/*",
-        "https://twitter.com/*",
-        "https://x.com/*"
+        "<all_urls>"
       ],
       "js": [
         "content/content-script.js"

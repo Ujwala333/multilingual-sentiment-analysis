@@ -24,79 +24,132 @@ app.use((req, res, next) => {
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 // Using Gemini 3 Flash Preview as verified by your API capabilities
-const model = genAI.getGenerativeModel({ model: "gemini-3-flash-preview" });
+const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
 // Health check endpoint
 app.get('/health', (req, res) => {
     res.json({ status: "ok", message: "SentimentPulse Backend is running" });
 });
 
-app.post('/api/analyze', async (req, res) => {
-    const { comments } = req.body;
+async function generateWithRetry(content, isSocial, retryCount = 0) {
+    const modelsToTry = ["gemini-2.0-flash", "gemini-flash-latest", "gemini-pro-latest"];
+    const modelName = modelsToTry[Math.min(retryCount, modelsToTry.length - 1)];
+    const currentModel = genAI.getGenerativeModel({ model: modelName });
 
-    if (!comments || !Array.isArray(comments) || comments.length === 0) {
-        return res.status(400).json({ error: "No comments provided" });
-    }
+    let prompt = "";
 
-    try {
-        const prompt = `
-            Task: Multilingual Sentiment Analysis & Engagement Insights
+    if (isSocial) {
+        prompt = `
+            Task: EXPERT Multilingual Sentiment & Thematic Analysis
             Instructions: 
-            1. Classify each comment as "positive", "negative", or "neutral".
-            2. Handle English, Telugu, Tamil, Malayalam, Hindi, Urdu, and Romanized versions.
-            3. Provide a concise 2-3 sentence "overall_summary" of the general feedback and themes.
-            4. Suggest 3 "smart_replies" for the most engaging or representative comments. Each reply should be contextually relevant and helpful.
+            1. Analyze ALL provided comments to detect the overall consensus.
+            2. Classify each comment as "positive", "negative", or "neutral".
+            3. HANDLE sarcasm, slang, and code-switching (e.g., Telugu+English) with high precision.
+            4. GROUP the comments into 3-5 "thematic_clusters" (e.g., "Product Quality", "Pricing", "Customer Support").
+            5. For each cluster, provide a "sentiment_summary".
+            6. Suggest 3 "smart_replies" that address the most common themes. IMPORTANT: The "original_comment" MUST be an exact quote selected directly from the provided Comments array.
 
             Format: 
             {
               "analysis": [{"comment": "text", "sentiment": "positive|negative|neutral"}],
-              "overall_summary": "string",
+              "overall_summary": "A high-level overview of the feedback.",
+              "thematic_clusters": [
+                {"topic": "string", "count": number, "sentiment_summary": "string"}
+              ],
               "smart_replies": [{"original_comment": "text", "suggested_reply": "text"}]
             }
-
-            Respond ONLY with a valid JSON object.
-
-            Comments to analyze:
-            ${JSON.stringify(comments)}
+            Respond ONLY with valid JSON.
+            Comments: ${JSON.stringify(content)}
         `;
+    } else {
+        prompt = `
+            Task: Advanced Website Safety & Trustworthiness Audit
+            Instructions:
+            1. Analyze the website text for security risks, bias, and credibility.
+            2. Determine a "safety_score" (0-100).
+            3. Identify "dark_patterns" (e.g., fake scarcity, manipulative language).
+            4. Provide a "trust_level" (Safe|Caution|Risky) and a detailed "safety_report".
+            5. Summarize the main purpose of the site in 2 sentences.
 
-        const result = await model.generateContent(prompt);
-        const responseText = result.response.text();
+            Format:
+            {
+              "safety_score": number,
+              "safety_report": "string",
+              "trust_level": "string",
+              "dark_patterns": ["string"],
+              "site_summary": "string",
+              "risks": ["string"]
+            }
+            Respond ONLY with valid JSON.
+            Website Content: ${JSON.stringify(content)}
+        `;
+    }
 
-        // Extract JSON from response
-        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-        const data = jsonMatch ? JSON.parse(jsonMatch[0]) : { analysis: [], overall_summary: "", smart_replies: [] };
-        
-        const analysis = data.analysis || [];
-
-        // Aggregate statistics
-        const stats = {
-            total: analysis.length,
-            positive: analysis.filter(c => c.sentiment === 'positive').length,
-            negative: analysis.filter(c => c.sentiment === 'negative').length,
-            neutral: analysis.filter(c => c.sentiment === 'neutral').length
-        };
-
-        if (stats.total > 0) {
-            stats.positivePercent = Math.round((stats.positive / stats.total) * 100);
-            stats.negativePercent = Math.round((stats.negative / stats.total) * 100);
-            stats.neutralPercent = Math.round((stats.neutral / stats.total) * 100);
-        } else {
-            stats.positivePercent = 0;
-            stats.negativePercent = 0;
-            stats.neutralPercent = 0;
+    try {
+        const result = await currentModel.generateContent(prompt);
+        return result.response.text();
+    } catch (error) {
+        if (error.status === 429 && retryCount < 3) {
+            console.log(`Rate limited on ${modelName}. Retrying in ${retryCount + 1}s...`);
+            await new Promise(resolve => setTimeout(resolve, (retryCount + 1) * 1000));
+            return generateWithRetry(content, isSocial, retryCount + 1);
         }
+        console.error(`[API Error] Failed to generate content after ${retryCount} retries:`, error.message);
+        throw new Error(`AI API Error: Rate limited or unavailable. Please wait a moment and try again.`);
+    }
+}
 
-        res.json({
-            analysis,
-            stats,
-            summary: data.overall_summary,
-            replies: data.smart_replies,
-            insight: stats.total > 0 ? getInsight(stats) : "No valid comments analyzed."
-        });
+app.post('/api/analyze', async (req, res) => {
+    const { comments, isSocial } = req.body;
+
+    if (!comments || !Array.isArray(comments) || comments.length === 0) {
+        return res.status(400).json({ error: "No content provided to analyze" });
+    }
+
+    try {
+        const responseText = await generateWithRetry(comments, isSocial);
+        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+        const data = jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+
+        if (!data) throw new Error("Invalid AI response format");
+
+        if (isSocial) {
+            const analysis = data.analysis || [];
+            const stats = {
+                total: analysis.length,
+                positive: analysis.filter(c => c.sentiment === 'positive').length,
+                negative: analysis.filter(c => c.sentiment === 'negative').length,
+                neutral: analysis.filter(c => c.sentiment === 'neutral').length
+            };
+
+            if (stats.total > 0) {
+                stats.positivePercent = Math.round((stats.positive / stats.total) * 100);
+                stats.negativePercent = Math.round((stats.negative / stats.total) * 100);
+                stats.neutralPercent = Math.round((stats.neutral / stats.total) * 100);
+            } else {
+                stats.positivePercent = 0; stats.negativePercent = 0; stats.neutralPercent = 0;
+            }
+
+            res.json({
+                mode: "social",
+                analysis,
+                stats,
+                summary: data.overall_summary,
+                replies: data.smart_replies,
+                insight: stats.total > 0 ? getInsight(stats) : "No valid comments analyzed."
+            });
+        } else {
+            res.json({
+                mode: "general",
+                safety_score: data.safety_score,
+                safety_report: data.safety_report,
+                risks: data.risks || [],
+                trust_level: data.trust_level
+            });
+        }
     } catch (error) {
         console.error("Analysis error:", error);
-        res.status(500).json({ error: "Failed to analyze comments" });
+        res.status(500).json({ error: error.message });
     }
 });
 

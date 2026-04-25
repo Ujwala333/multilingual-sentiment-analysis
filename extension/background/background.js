@@ -1,4 +1,4 @@
-const BACKEND_URL = 'http://localhost:3000/api/analyze';
+const BACKEND_URL = 'http://127.0.0.1:3000/api/analyze';
 
 chrome.runtime.onInstalled.addListener(() => {
     console.log("SentimentPulse Extension Installed Successfully");
@@ -9,7 +9,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         fetch(BACKEND_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ comments: request.comments })
+            body: JSON.stringify({
+                comments: request.comments,
+                isSocial: request.isSocial !== undefined ? request.isSocial : true
+            })
         })
             .then(res => res.json())
             .then(data => sendResponse(data))

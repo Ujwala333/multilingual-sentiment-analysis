@@ -16,7 +16,7 @@ const insightText = document.getElementById('insight-text');
 const summaryText = document.getElementById('summary-text');
 const repliesList = document.getElementById('replies-list');
 
-const BACKEND_URL = 'http://localhost:3000/api/analyze';
+const BACKEND_URL = 'http://127.0.0.1:3000/api/analyze';
 
 // Tab Logic
 const tabBtns = document.querySelectorAll('.tab-btn');
@@ -40,15 +40,25 @@ analyzeBtn.addEventListener('click', async () => {
     try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         
-        chrome.tabs.sendMessage(tab.id, { action: "GET_COMMENTS" }, async (response) => {
+        const action = "DEEP_SCAN";
+        document.querySelector('#loading-view p').innerText = "Scrolling & Scanning all comments...";
+        
+        chrome.tabs.sendMessage(tab.id, { action }, async (response) => {
+            if (chrome.runtime.lastError) {
+                console.error("Connection error:", chrome.runtime.lastError);
+                alert("Extension updated! Please REFRESH the YouTube page to continue.");
+                showLoading(false);
+                return;
+            }
+
             if (!response || !response.comments || response.comments.length === 0) {
-                alert("No comments found! Try scrolling down or checking a post.");
+                alert("No content detected! \n\nTip: For social media, make sure comments are visible. For general sites, make sure there is readable text.");
                 showLoading(false);
                 return;
             }
 
             try {
-                const analysisResult = await callBackend(response.comments);
+                const analysisResult = await callBackend(response.comments, response.isSocial);
                 renderResults(analysisResult);
             } catch (error) {
                 console.error(error);
@@ -69,17 +79,43 @@ resetBtn.addEventListener('click', () => {
     tabBtns[0].click();
 });
 
-async function callBackend(comments) {
+async function callBackend(comments, isSocial) {
     const res = await fetch(BACKEND_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comments })
+        body: JSON.stringify({ comments, isSocial })
     });
     return await res.json();
 }
 
 function renderResults(data) {
-    const { stats, insight, summary, replies } = data;
+    if (data.error) {
+        alert("AI Analysis Error: " + data.error);
+        showLoading(false);
+        initialView.classList.remove('hidden');
+        return;
+    }
+
+    const socialSection = document.getElementById('social-results');
+    const safetySection = document.getElementById('safety-results');
+
+    if (data.mode === 'social') {
+        socialSection.classList.remove('hidden');
+        safetySection.classList.add('hidden');
+        renderSocialResults(data);
+    } else {
+        socialSection.classList.add('hidden');
+        safetySection.classList.remove('hidden');
+        renderSafetyResults(data);
+    }
+
+    showLoading(false);
+    initialView.classList.add('hidden');
+    resultsView.classList.remove('hidden');
+}
+
+function renderSocialResults(data) {
+    const { stats, insight, summary, replies, thematic_clusters } = data;
     
     posVal.innerText = `${stats.positivePercent}%`;
     neuVal.innerText = `${stats.neutralPercent}%`;
@@ -92,7 +128,8 @@ function renderResults(data) {
     insightText.innerText = insight;
     summaryText.innerText = summary || "No detailed summary available.";
 
-    // Render Replies
+    renderThematicClusters(thematic_clusters);
+
     repliesList.innerHTML = '';
     if (replies && replies.length > 0) {
         replies.forEach(reply => {
@@ -116,10 +153,50 @@ function renderResults(data) {
     } else {
         repliesList.innerHTML = '<p class="text-dim">No reply suggestions generated.</p>';
     }
+}
 
-    showLoading(false);
-    initialView.classList.add('hidden');
-    resultsView.classList.remove('hidden');
+function renderThematicClusters(clusters) {
+    const list = document.getElementById('clusters-list');
+    list.innerHTML = '';
+    if (clusters && clusters.length > 0) {
+        clusters.forEach(c => {
+            const item = document.createElement('div');
+            item.className = 'cluster-item';
+            item.innerHTML = `
+                <div class="cluster-header">
+                    <strong>${c.topic}</strong>
+                    <span class="count">${c.count} mentions</span>
+                </div>
+                <p class="cluster-desc">${c.sentiment_summary}</p>
+            `;
+            list.appendChild(item);
+        });
+    } else {
+        list.innerHTML = '<p class="text-dim">No thematic clusters identified.</p>';
+    }
+}
+
+function renderSafetyResults(data) {
+    const scoreEl = document.getElementById('safety-score');
+    const badgeEl = document.getElementById('safety-badge');
+    const reportEl = document.getElementById('safety-report');
+    const risksEl = document.getElementById('risks-list');
+
+    scoreEl.innerText = data.safety_score;
+    badgeEl.innerText = data.trust_level;
+    badgeEl.className = `trust-badge ${data.trust_level.toLowerCase()}`;
+    reportEl.innerText = data.safety_report;
+
+    risksEl.innerHTML = '';
+    if (data.risks && data.risks.length > 0) {
+        data.risks.forEach(risk => {
+            const li = document.createElement('li');
+            li.innerText = risk;
+            risksEl.appendChild(li);
+        });
+    } else {
+        risksEl.innerHTML = '<li>No significant risks detected.</li>';
+    }
 }
 
 function showLoading(isLoading) {
@@ -133,8 +210,10 @@ function showLoading(isLoading) {
 
 // Check current site
 chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
-    if (tab.url.includes('youtube.com')) platformBadge.innerText = 'YouTube Detected';
-    else if (tab.url.includes('x.com') || tab.url.includes('twitter.com')) platformBadge.innerText = 'X Detected';
-    else if (tab.url.includes('instagram.com')) platformBadge.innerText = 'Instagram Detected';
-    else platformBadge.innerText = 'Not Supported';
+    const url = tab.url;
+    if (url.includes('youtube.com')) platformBadge.innerText = 'YouTube';
+    else if (url.includes('x.com') || url.includes('twitter.com')) platformBadge.innerText = 'X (Twitter)';
+    else if (url.includes('instagram.com')) platformBadge.innerText = 'Instagram';
+    else if (url.includes('facebook.com')) platformBadge.innerText = 'Facebook';
+    else platformBadge.innerText = 'General Website';
 });

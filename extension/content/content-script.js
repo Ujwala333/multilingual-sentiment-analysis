@@ -1,7 +1,7 @@
 const PLATFORMS = {
     YOUTUBE: {
         domain: 'youtube.com',
-        commentSelector: '#content-text',
+        commentSelector: '#content-text, yt-attributed-string, yt-formatted-string.content-text',
         containerSelector: '#comments',
         buttonParentSelector: '#secondary-inner'
     },
@@ -13,15 +13,32 @@ const PLATFORMS = {
     },
     INSTAGRAM: {
         domain: 'instagram.com',
-        commentSelector: 'span._ap3a._aaco._aacw._aacx._aad7._aade',
-        containerSelector: 'ul.x78zum5.x1q0g3np.x1iyjqo2',
-        buttonParentSelector: 'div._ae9f'
+        // Multiple selectors tried in order — Instagram obfuscates class names
+        commentSelectors: [
+            // Post page: comment list items inside <ul>
+            'ul li span[dir="auto"]',
+            // Reel / post modal: comment text spans
+            'div[role="dialog"] ul li span[dir="auto"]',
+            // Generic span with dir=auto (catches most comment text)
+            'span[dir="auto"]',
+            // Article descriptions (post captions)
+            'article span[dir="auto"]',
+            'div._a9zs span',
+        ],
+        containerSelector: 'div[role="dialog"] ul, ul._a9ym, article ul, main ul',
+        buttonParentSelector: 'div[role="dialog"] form, header, article header'
     },
     FACEBOOK: {
         domain: 'facebook.com',
         commentSelector: 'div[role="article"] div[dir="auto"]',
         containerSelector: 'div[role="main"]',
         buttonParentSelector: 'div[role="complementary"]'
+    },
+    GENERAL: {
+        domain: 'general',
+        commentSelector: 'p',
+        containerSelector: 'body',
+        buttonParentSelector: 'body'
     }
 };
 
@@ -31,40 +48,232 @@ function getPlatform() {
     if (host.includes('x.com') || host.includes('twitter.com')) return PLATFORMS.TWITTER;
     if (host.includes('instagram.com')) return PLATFORMS.INSTAGRAM;
     if (host.includes('facebook.com')) return PLATFORMS.FACEBOOK;
-    return null;
+    return PLATFORMS.GENERAL;
 }
 
-function extractComments(limit = 100) {
+function querySelectorDeep(selector, root = document) {
+    let elements = Array.from(root.querySelectorAll(selector));
+    const findDeep = (node) => {
+        if (node.shadowRoot) {
+            const found = Array.from(node.shadowRoot.querySelectorAll(selector));
+            elements = elements.concat(found);
+            Array.from(node.shadowRoot.querySelectorAll('*')).forEach(findDeep);
+        }
+    };
+    Array.from(root.querySelectorAll('*')).forEach(findDeep);
+    return [...new Set(elements)]; // Unique elements
+}
+
+function extractGeneralContent(limit = 15) {
+    const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
+        .map(h => h.innerText.trim())
+        .filter(t => t.length > 10);
+    
+    const paragraphs = Array.from(document.querySelectorAll('p'))
+        .map(p => p.innerText.trim())
+        .filter(t => t.length > 40 && t.length < 1000);
+
+    return [...headings, ...paragraphs].slice(0, limit);
+}
+
+function hasGenericComments() {
+    const selectors = ['[id*="comment"]', '[class*="comment"]', '#disqus_thread'];
+    let count = 0;
+    for (const sel of selectors) {
+        count += document.querySelectorAll(sel).length;
+    }
+    return count > 3; // heuristic: if there are multiple comment-like elements, treat as a comment section
+}
+
+function extractComments(limit = 20) {
     const platform = getPlatform();
     if (!platform) return [];
 
-    let elements = document.querySelectorAll(platform.commentSelector);
-
-    // Fallback for Facebook obfuscation
-    if (platform.domain === 'facebook.com' && elements.length === 0) {
-        elements = document.querySelectorAll('div[data-ad-preview="message"]');
+    if (platform === PLATFORMS.GENERAL && !hasGenericComments()) {
+        return extractGeneralContent(limit);
     }
 
-    const blacklist = ['reply', 'view all', 'translate', 'follow', 'see translation', 'verified', 'verified •'];
+    let elements = [];
+    
+    // Ultra-Deep search for YouTube specifically
+    if (platform.domain === 'youtube.com') {
+        const ytSelectors = ['#content-text', 'yt-attributed-string', 'yt-core-attributed-string', 'ytd-expander#expander'];
+        for (const sel of ytSelectors) {
+            const found = querySelectorDeep(sel);
+            if (found.length > 0) {
+                elements = elements.concat(found);
+            }
+        }
+    } else if (platform.domain === 'instagram.com') {
+        // Instagram: try each selector in order, use first that returns results
+        for (const sel of platform.commentSelectors) {
+            const found = Array.from(document.querySelectorAll(sel));
+            if (found.length > 2) { // need at least a few matches to be meaningful
+                elements = found;
+                console.log(`[SentimentPulse] Instagram selector hit: "${sel}" → ${found.length} elements`);
+                break;
+            }
+        }
+    } else if (platform.domain === 'general' && hasGenericComments()) {
+        // Dynamically find generic comments
+        const commentSelectors = ['[id*="comment"]', '[class*="comment"]'];
+        for (const sel of commentSelectors) {
+            elements.push(...document.querySelectorAll(sel));
+        }
+    } else {
+        // Standard search for other platforms
+        elements = Array.from(document.querySelectorAll(platform.commentSelector));
+    }
 
-    const comments = Array.from(elements)
+    // Global Deep Fallback if platform selectors fail
+    if (elements.length === 0) {
+        const allSpans = querySelectorDeep('span');
+        const allPs = querySelectorDeep('p');
+        elements = [...allSpans, ...allPs].filter(el => {
+            const text = el.innerText.trim();
+            return text.length > 15 && text.length < 600 && !el.children.length;
+        });
+    }
+
+    const blacklist = [
+        'view all', 'see translation', 'verified', 'verified •',
+        'subscribe', 'join this channel',
+        // Instagram UI noise
+        'like', 'reply', 'follow', 'following', 'message', 'share',
+        'load more comments', 'view replies', 'hide replies',
+        'view all comments', 'add a comment…', 'add a comment'
+    ];
+
+    const comments = elements
         .map(el => el.innerText.trim())
         .filter(text => {
             const lower = text.toLowerCase();
             return text.length > 5 &&
-                text.length < 1000 &&
-                !blacklist.some(word => lower.includes(word));
+                text.length < 2000 &&
+                !blacklist.includes(lower) &&
+                !/^\d+[wdhms]$/.test(lower) && // skip timestamps like "3w", "5h"
+                !/^\d+$/.test(lower);           // skip pure number strings (like counts)
         })
         .slice(0, limit);
 
     return [...new Set(comments)]; // Remove duplicates
 }
 
+async function deepScan(limit = 100) {
+    console.log("[SentimentPulse] Starting Deep Scan...");
+    const platform = getPlatform();
+
+    // Kickstart the page
+    if (platform.domain === 'youtube.com') {
+        const commentsSection = document.querySelector('#comments');
+        if (commentsSection) {
+            commentsSection.scrollIntoView({ behavior: 'smooth' });
+            await new Promise(r => setTimeout(r, 1000));
+        }
+        window.scrollBy(0, 500);
+        await new Promise(r => setTimeout(r, 500));
+    }
+
+    let comments = [];
+    let previousCount = 0;
+    let retries = 0;
+    const maxScrolls = 25; // Good enough to reach ~100-150 comments usually
+
+    for (let i = 0; i < maxScrolls; i++) {
+        // Find current elements based on platform
+        let currentElements = [];
+        if (platform.domain === 'youtube.com') {
+            const ytSelectors = ['#content-text', 'yt-attributed-string', 'yt-core-attributed-string', 'ytd-expander#expander'];
+            for (const sel of ytSelectors) {
+                currentElements.push(...querySelectorDeep(sel));
+            }
+        } else if (platform.domain === 'instagram.com') {
+            for (const sel of platform.commentSelectors) {
+                const found = Array.from(document.querySelectorAll(sel));
+                if (found.length > 2) { 
+                    currentElements = found; 
+                    break; 
+                }
+            }
+        } else if (platform.domain === 'general' && hasGenericComments()) {
+            const commentSelectors = ['[id*="comment"]', '[class*="comment"]'];
+            for (const sel of commentSelectors) {
+                currentElements.push(...document.querySelectorAll(sel));
+            }
+        } else {
+            currentElements = Array.from(document.querySelectorAll(platform.commentSelector));
+        }
+
+        // Universal Scrolling: find the last comment element and scroll it into view
+        // This forces the browser to natively scroll whatever container (dialog, main, aside) it's inside
+        if (currentElements.length > 0) {
+            const lastElement = currentElements[currentElements.length - 1];
+            try {
+                lastElement.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            } catch(e) {}
+        } else {
+            // Kickstart if nothing found yet
+            window.scrollBy(0, 800);
+        }
+
+        await new Promise(r => setTimeout(r, 1200));
+
+        comments = extractComments(limit);
+        console.log(`[SentimentPulse] Scanned ${comments.length} comments...`);
+
+        if (comments.length >= limit) break;
+
+        if (comments.length > 0 && comments.length === previousCount) {
+            retries++;
+            // If scrollIntoView isn't loading more, explicitly find the closest scrollable container and shove it down
+            if (currentElements.length > 0) {
+                let parent = currentElements[currentElements.length - 1].parentElement;
+                while (parent && parent !== document.body && parent !== document.documentElement) {
+                    const style = window.getComputedStyle(parent);
+                    if (parent.scrollHeight > parent.clientHeight && (style.overflowY === 'auto' || style.overflowY === 'scroll' || style.overflow === 'hidden')) {
+                        parent.scrollTop += 1500;
+                        break;
+                    }
+                    parent = parent.parentElement;
+                }
+            }
+            window.scrollBy(0, 1500); // Fallback page scroll
+
+            if (retries > 4) break;
+        } else if (comments.length === 0) {
+            window.scrollBy(0, 1500);
+            retries++;
+            if (retries > 6) break;
+        } else {
+            retries = 0;
+        }
+        previousCount = comments.length;
+    }
+    return comments;
+}
+
 // Listen for messages from the popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === "GET_COMMENTS") {
-        const comments = extractComments();
-        sendResponse({ comments, platform: getPlatform() });
+        const platform = getPlatform();
+        const comments = extractComments(50); // Default to 50 for quick scan
+        sendResponse({ 
+            comments, 
+            platform: platform.domain,
+            isSocial: platform !== PLATFORMS.GENERAL || hasGenericComments(),
+            url: window.location.href
+        });
+    } else if (request.action === "DEEP_SCAN") {
+        const platform = getPlatform();
+        deepScan(150).then(comments => {
+            sendResponse({ 
+                comments, 
+                platform: platform.domain,
+                isSocial: platform !== PLATFORMS.GENERAL || hasGenericComments(),
+                url: window.location.href
+            });
+        });
+        return true; // Keep channel open for async response
     }
     return true;
 });
@@ -75,7 +284,24 @@ function injectAnalyzeButton() {
     const platform = getPlatform();
     if (!platform || document.getElementById('sp-analyze-btn')) return;
 
-    const parent = document.querySelector(platform.buttonParentSelector);
+    // Instagram: try multiple candidate parents since layout varies by page type
+    let parent = null;
+    if (platform.domain === 'instagram.com') {
+        const igParentSelectors = [
+            'div[role="dialog"] form',       // Post/reel modal comment form
+            'article header',                // Profile post header
+            'header',                        // General header
+            'div[role="dialog"] > div',     // Dialog wrapper
+            'main header',                   // Explore page
+        ];
+        for (const sel of igParentSelectors) {
+            const el = document.querySelector(sel);
+            if (el) { parent = el; break; }
+        }
+    } else {
+        parent = document.querySelector(platform.buttonParentSelector);
+    }
+
     if (!parent) return;
 
     const btn = document.createElement('button');
@@ -98,8 +324,9 @@ function injectAnalyzeButton() {
         }
 
         try {
+            const isSocial = getPlatform() !== PLATFORMS.GENERAL;
             // Communicate with background script to reach backend (to avoid CORS/API exposure in content script)
-            chrome.runtime.sendMessage({ action: "ANALYZE_COMMENTS", comments }, (response) => {
+            chrome.runtime.sendMessage({ action: "ANALYZE_COMMENTS", comments, isSocial }, (response) => {
                 if (response && response.error) {
                     alert("Analysis failed: " + response.error);
                 } else {

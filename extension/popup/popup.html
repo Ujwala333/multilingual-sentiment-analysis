@@ -34,63 +34,89 @@
             </div>
 
             <div id="results-view" class="hidden">
-                <div class="tabs">
-                    <button class="tab-btn active" data-tab="tab-stats">Stats</button>
-                    <button class="tab-btn" data-tab="tab-insights">Insights</button>
-                    <button class="tab-btn" data-tab="tab-replies">Replies</button>
-                </div>
+                <div id="social-results">
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="tab-stats">Stats</button>
+                        <button class="tab-btn" data-tab="tab-insights">Insights</button>
+                        <button class="tab-btn" data-tab="tab-replies">Replies</button>
+                    </div>
 
-                <div id="tab-stats" class="tab-content active">
-                    <div class="stats-grid">
-                        <div class="stat-card positive">
-                            <span class="emoji">😊</span>
-                            <div class="stat-info">
-                                <span class="label">Positive</span>
-                                <span class="value" id="pos-val">0%</span>
+                    <div id="tab-stats" class="tab-content active">
+                        <div class="stats-grid">
+                            <div class="stat-card positive">
+                                <span class="emoji">😊</span>
+                                <div class="stat-info">
+                                    <span class="label">Positive</span>
+                                    <span class="value" id="pos-val">0%</span>
+                                </div>
+                            </div>
+                            <div class="stat-card neutral">
+                                <span class="emoji">😐</span>
+                                <div class="stat-info">
+                                    <span class="label">Neutral</span>
+                                    <span class="value" id="neu-val">0%</span>
+                                </div>
+                            </div>
+                            <div class="stat-card negative">
+                                <span class="emoji">😡</span>
+                                <div class="stat-info">
+                                    <span class="label">Negative</span>
+                                    <span class="value" id="neg-val">0%</span>
+                                </div>
                             </div>
                         </div>
-                        <div class="stat-card neutral">
-                            <span class="emoji">😐</span>
-                            <div class="stat-info">
-                                <span class="label">Neutral</span>
-                                <span class="value" id="neu-val">0%</span>
+
+                        <div class="chart-container">
+                            <div class="progress-bar">
+                                <div id="bar-pos" class="bar pos" style="width: 0%"></div>
+                                <div id="bar-neu" class="bar neu" style="width: 0%"></div>
+                                <div id="bar-neg" class="bar neg" style="width: 0%"></div>
                             </div>
                         </div>
-                        <div class="stat-card negative">
-                            <span class="emoji">😡</span>
-                            <div class="stat-info">
-                                <span class="label">Negative</span>
-                                <span class="value" id="neg-val">0%</span>
+
+                        <div class="insight-card">
+                            <h3>Quick Summary</h3>
+                            <p id="insight-text">Analyzing...</p>
+                        </div>
+                    </div>
+
+                    <div id="tab-insights" class="tab-content">
+                        <div class="insight-card">
+                            <h3>Detailed AI Summary</h3>
+                            <p id="summary-text" class="detailed-text">Detailed analysis will appear here.</p>
+                        </div>
+                        <div class="insight-card">
+                            <h3>Thematic Clusters</h3>
+                            <div id="clusters-list" class="clusters-list">
+                                <!-- Clusters will be injected here -->
                             </div>
                         </div>
                     </div>
 
-                    <div class="chart-container">
-                        <div class="progress-bar">
-                            <div id="bar-pos" class="bar pos" style="width: 0%"></div>
-                            <div id="bar-neu" class="bar neu" style="width: 0%"></div>
-                            <div id="bar-neg" class="bar neg" style="width: 0%"></div>
+                    <div id="tab-replies" class="tab-content">
+                        <div class="replies-container">
+                            <h3>Smart Reply Suggestions</h3>
+                            <div id="replies-list" class="replies-list">
+                                <!-- Replies will be injected here -->
+                            </div>
                         </div>
-                    </div>
-
-                    <div class="insight-card">
-                        <h3>Quick Summary</h3>
-                        <p id="insight-text">Analyzing...</p>
                     </div>
                 </div>
 
-                <div id="tab-insights" class="tab-content">
-                    <div class="insight-card full-height">
-                        <h3>Detailed AI Summary</h3>
-                        <p id="summary-text" class="detailed-text">Detailed analysis will appear here.</p>
-                    </div>
-                </div>
-
-                <div id="tab-replies" class="tab-content">
-                    <div class="replies-container">
-                        <h3>Smart Reply Suggestions</h3>
-                        <div id="replies-list" class="replies-list">
-                            <!-- Replies will be injected here -->
+                <div id="safety-results" class="hidden">
+                    <div class="safety-card">
+                        <div class="safety-header">
+                            <span id="safety-badge" class="trust-badge">Safe</span>
+                            <div class="score-circle">
+                                <span id="safety-score">0</span>
+                                <small>Score</small>
+                            </div>
+                        </div>
+                        <h3>Safety Report</h3>
+                        <p id="safety-report">Analysis incoming...</p>
+                        <div class="risks-area">
+                            <h4>Detected Risks:</h4>
+                            <ul id="risks-list"></ul>
                         </div>
                     </div>
                 </div>
