@@ -46,7 +46,7 @@ analyzeBtn.addEventListener('click', async () => {
         chrome.tabs.sendMessage(tab.id, { action }, async (response) => {
             if (chrome.runtime.lastError) {
                 console.error("Connection error:", chrome.runtime.lastError);
-                alert("Extension updated! Please REFRESH the YouTube page to continue.");
+                alert("Extension updated! Please REFRESH the current page to continue.");
                 showLoading(false);
                 return;
             }
@@ -215,5 +215,13 @@ chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
     else if (url.includes('x.com') || url.includes('twitter.com')) platformBadge.innerText = 'X (Twitter)';
     else if (url.includes('instagram.com')) platformBadge.innerText = 'Instagram';
     else if (url.includes('facebook.com')) platformBadge.innerText = 'Facebook';
-    else platformBadge.innerText = 'General Website';
+    else {
+        try {
+            const domain = new URL(url).hostname.replace(/^www\./, '');
+            const siteName = domain.split('.')[0];
+            platformBadge.innerText = siteName.charAt(0).toUpperCase() + siteName.slice(1);
+        } catch (e) {
+            platformBadge.innerText = 'Website';
+        }
+    }
 });

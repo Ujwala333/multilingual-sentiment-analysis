@@ -65,15 +65,29 @@ function querySelectorDeep(selector, root = document) {
 }
 
 function extractGeneralContent(limit = 15) {
-    const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
+    const headings = Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6'))
         .map(h => h.innerText.trim())
         .filter(t => t.length > 10);
     
-    const paragraphs = Array.from(document.querySelectorAll('p'))
-        .map(p => p.innerText.trim())
-        .filter(t => t.length > 40 && t.length < 1000);
+    const textNodes = Array.from(document.querySelectorAll('p, div, span, li, article, section'))
+        .filter(el => !el.children.length) // Only get leaf nodes to avoid massive duplicates
+        .map(el => el.innerText.trim())
+        .filter(t => t.length > 20 && t.length < 2000);
 
-    return [...headings, ...paragraphs].slice(0, limit);
+    let results = [...headings, ...textNodes];
+
+    // Extreme fallback for tiny/unstructured websites
+    if (results.length < 3 && document.body) {
+        const bodyText = document.body.innerText.split('\n')
+            .map(t => t.trim())
+            .filter(t => t.length > 20 && t.length < 2000);
+        results = [...results, ...bodyText];
+    }
+
+    // Remove duplicates
+    results = [...new Set(results)];
+
+    return results.slice(0, limit);
 }
 
 function hasGenericComments() {
