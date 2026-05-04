@@ -1,4 +1,4 @@
-const BACKEND_URL = 'https://multilingual-sentiment-analysis-17on.onrender.com/api/analyze';
+const BACKEND_URL = 'http://localhost:3000/api/analyze';
 
 chrome.runtime.onInstalled.addListener(() => {
     console.log("SentimentPulse Extension Installed Successfully");
@@ -18,8 +18,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             .then(data => sendResponse(data))
             .catch(err => {
                 console.error("Fetch Error:", err);
-                const errorMsg = err.name === 'AbortError' ? "Request Timed Out (Render waking up?)" : err.message;
-                sendResponse({ error: `Connection Failed: ${errorMsg}. Please ensure the backend is active at ${BACKEND_URL}` });
+                sendResponse({ error: `Backend Unreachable: ${err.message}. Check if server is running on port 3000.` });
             });
 
         return true; // Keep channel open for async response

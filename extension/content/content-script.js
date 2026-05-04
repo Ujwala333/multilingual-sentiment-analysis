@@ -98,7 +98,7 @@ function extractSafetyMetadata() {
         externalLinks: Array.from(document.querySelectorAll('a'))
             .filter(a => a.href && !a.href.includes(window.location.hostname)).length,
         hasPrivacyPolicy: !!Array.from(document.querySelectorAll('a'))
-            .find(a => (a.innerText || "").toLowerCase().includes('privacy policy')),
+            .find(a => a.innerText.toLowerCase().includes('privacy policy')),
         potentialTrackers: Array.from(document.querySelectorAll('script'))
             .filter(s => s.src && (s.src.includes('analytics') || s.src.includes('pixel') || s.src.includes('tagmanager') || s.src.includes('tracker'))).length,
         metaDescription: document.querySelector('meta[name="description"]')?.content || ""
@@ -174,7 +174,7 @@ function extractComments(limit = 20) {
     ];
 
     const comments = elements
-        .map(el => (el.innerText || "").trim())
+        .map(el => el.innerText.trim())
         .filter(text => {
             const lower = text.toLowerCase();
             return text.length > 5 &&
