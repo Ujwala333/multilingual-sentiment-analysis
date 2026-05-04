@@ -31,6 +31,17 @@ app.get('/health', (req, res) => {
     res.json({ status: "ok", message: "SentimentPulse Backend is running" });
 });
 
+// Root endpoint welcome message
+app.get('/', (req, res) => {
+    res.send(`
+        <div style="font-family: sans-serif; text-align: center; padding: 50px;">
+            <h1 style="color: #6366f1;">📊 SentimentPulse API</h1>
+            <p>The backend is live and ready to analyze comments.</p>
+            <p style="color: #94a3b8;">Health check: <a href="/health">/health</a></p>
+        </div>
+    `);
+});
+
 async function generateWithRetry(content, isSocial, retryCount = 0) {
     const modelsToTry = ["gemini-2.0-flash", "gemini-flash-latest", "gemini-pro-latest"];
     const modelName = modelsToTry[Math.min(retryCount, modelsToTry.length - 1)];
