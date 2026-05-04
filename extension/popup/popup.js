@@ -85,8 +85,8 @@ analyzeBtn.addEventListener('click', async () => {
                 const analysisResult = await callBackend(finalComments, response.isSocial);
                 renderResults(analysisResult);
             } catch (error) {
-                console.error(error);
-                alert("Failed to connect to backend. Make sure it's running.");
+                console.error("Analysis Error:", error);
+                alert("Analysis Failed: " + error.message + "\n\nTip: If Render is waking up, this might take 30s. Try again in a moment.");
                 showLoading(false);
             }
         });
@@ -207,8 +207,8 @@ function renderSafetyResults(data) {
     const risksEl = document.getElementById('risks-list');
 
     scoreEl.innerText = data.safety_score;
-    badgeEl.innerText = data.trust_level;
-    badgeEl.className = `trust-badge ${data.trust_level.toLowerCase()}`;
+    badgeEl.innerText = data.trust_level || 'Unknown';
+    badgeEl.className = `trust-badge ${(data.trust_level || 'caution').toLowerCase()}`;
     reportEl.innerText = data.safety_report;
 
     // Detailed Audit Items
@@ -231,9 +231,9 @@ function renderSafetyResults(data) {
                 <span class="audit-val">${data.audit.ssl_status}</span>
             </div>
             <div class="audit-item">
-                <span class="audit-icon ${data.audit.privacy_policy.includes('Clear') ? 'safe' : 'warn'}"></span>
+                <span class="audit-icon ${(data.audit.privacy_policy && data.audit.privacy_policy.includes('Clear')) ? 'safe' : 'warn'}"></span>
                 <span class="audit-label">Privacy Policy:</span>
-                <span class="audit-val">${data.audit.privacy_policy}</span>
+                <span class="audit-val">${data.audit.privacy_policy || 'N/A'}</span>
             </div>
             <div class="audit-item">
                 <span class="audit-icon ${data.audit.trackers_count < 5 ? 'safe' : 'warn'}"></span>
