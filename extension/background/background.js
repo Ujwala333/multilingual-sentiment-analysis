@@ -18,7 +18,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             .then(data => sendResponse(data))
             .catch(err => {
                 console.error("Fetch Error:", err);
-                sendResponse({ error: `Backend Unreachable: ${err.message}. Check if server is running on port 3000.` });
+                const errorMsg = err.name === 'AbortError' ? "Request Timed Out (Render waking up?)" : err.message;
+                sendResponse({ error: `Connection Failed: ${errorMsg}. Please ensure the backend is active at ${BACKEND_URL}` });
             });
 
         return true; // Keep channel open for async response
