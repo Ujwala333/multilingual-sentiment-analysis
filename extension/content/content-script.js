@@ -90,6 +90,21 @@ function extractGeneralContent(limit = 15) {
     return results.slice(0, limit);
 }
 
+function extractSafetyMetadata() {
+    return {
+        protocol: window.location.protocol,
+        hostname: window.location.hostname,
+        linkCount: document.querySelectorAll('a').length,
+        externalLinks: Array.from(document.querySelectorAll('a'))
+            .filter(a => a.href && !a.href.includes(window.location.hostname)).length,
+        hasPrivacyPolicy: !!Array.from(document.querySelectorAll('a'))
+            .find(a => a.innerText.toLowerCase().includes('privacy policy')),
+        potentialTrackers: Array.from(document.querySelectorAll('script'))
+            .filter(s => s.src && (s.src.includes('analytics') || s.src.includes('pixel') || s.src.includes('tagmanager') || s.src.includes('tracker'))).length,
+        metaDescription: document.querySelector('meta[name="description"]')?.content || ""
+    };
+}
+
 function hasGenericComments() {
     const selectors = ['[id*="comment"]', '[class*="comment"]', '#disqus_thread'];
     let count = 0;
@@ -270,24 +285,45 @@ async function deepScan(limit = 100) {
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === "GET_COMMENTS") {
         const platform = getPlatform();
-        const comments = extractComments(50); // Default to 50 for quick scan
+        const isSocial = platform !== PLATFORMS.GENERAL || hasGenericComments();
+        const comments = extractComments(50);
+        const metadata = !isSocial ? extractSafetyMetadata() : null;
+
         sendResponse({ 
             comments, 
             platform: platform.domain,
-            isSocial: platform !== PLATFORMS.GENERAL || hasGenericComments(),
-            url: window.location.href
+            isSocial,
+            url: window.location.href,
+            metadata
         });
     } else if (request.action === "DEEP_SCAN") {
         const platform = getPlatform();
+        const isSocial = platform !== PLATFORMS.GENERAL || hasGenericComments();
+        
         deepScan(150).then(comments => {
+            const metadata = !isSocial ? extractSafetyMetadata() : null;
             sendResponse({ 
                 comments, 
                 platform: platform.domain,
-                isSocial: platform !== PLATFORMS.GENERAL || hasGenericComments(),
-                url: window.location.href
+                isSocial,
+                url: window.location.href,
+                metadata
             });
         });
-        return true; // Keep channel open for async response
+        return true; 
+    } else if (request.action === "ANALYZE_COMMENTS") {
+        const isSocial = request.isSocial;
+        const comments = request.comments;
+        const metadata = !isSocial ? extractSafetyMetadata() : null;
+
+        chrome.runtime.sendMessage({ 
+            action: "ANALYZE_COMMENTS", 
+            comments: metadata ? [...comments, `METADATA: ${JSON.stringify(metadata)}`] : comments, 
+            isSocial 
+        }, response => {
+            sendResponse(response);
+        });
+        return true;
     }
     return true;
 });
@@ -338,9 +374,12 @@ function injectAnalyzeButton() {
         }
 
         try {
-            const isSocial = getPlatform() !== PLATFORMS.GENERAL;
+            const isSocial = getPlatform() !== PLATFORMS.GENERAL || hasGenericComments();
+            const metadata = !isSocial ? extractSafetyMetadata() : null;
+            const finalContent = metadata ? [...comments, `METADATA: ${JSON.stringify(metadata)}`] : comments;
+
             // Communicate with background script to reach backend (to avoid CORS/API exposure in content script)
-            chrome.runtime.sendMessage({ action: "ANALYZE_COMMENTS", comments, isSocial }, (response) => {
+            chrome.runtime.sendMessage({ action: "ANALYZE_COMMENTS", comments: finalContent, isSocial }, (response) => {
                 if (response && response.error) {
                     alert("Analysis failed: " + response.error);
                 } else {
@@ -372,7 +411,57 @@ function showInPageResults(data) {
     overlay.id = 'sp-results-overlay';
     overlay.className = 'sp-results-overlay';
 
-    if (data.stats.total === 0) {
+    if (data.mode === 'general') {
+        overlay.innerHTML = `
+            <div class="sp-overlay-header">
+                <div class="sp-brand">🛡️ Website Safety Audit</div>
+                <button class="sp-close-btn" onclick="this.parentElement.parentElement.remove()">✕</button>
+            </div>
+            <div class="sp-safety-score-container">
+                <div class="sp-gauge">
+                    <svg viewBox="0 0 100 100">
+                        <circle class="sp-gauge-bg" cx="50" cy="50" r="45"></circle>
+                        <circle class="sp-gauge-fill" cx="50" cy="50" r="45" style="stroke-dasharray: ${data.safety_score * 2.82}, 282.6;"></circle>
+                    </svg>
+                    <div class="sp-score-text">
+                        <span class="sp-score-val">${data.safety_score}</span>
+                        <span class="sp-score-max">100</span>
+                    </div>
+                </div>
+                <div class="sp-trust-level ${data.trust_level.toLowerCase()}">TRUST LEVEL: ${data.trust_level}</div>
+            </div>
+            <div class="sp-audit-details">
+                <div class="sp-audit-item">
+                    <span class="sp-audit-icon ${data.audit.dark_patterns === 0 ? 'safe' : 'warn'}"></span>
+                    <span class="sp-audit-label">Dark Patterns Detected:</span>
+                    <span class="sp-audit-val">${data.audit.dark_patterns}</span>
+                </div>
+                <div class="sp-audit-item">
+                    <span class="sp-audit-icon ${data.audit.malicious_links === 'None' ? 'safe' : 'warn'}"></span>
+                    <span class="sp-audit-label">Malicious Links:</span>
+                    <span class="sp-audit-val">${data.audit.malicious_links}</span>
+                </div>
+                <div class="sp-audit-item">
+                    <span class="sp-audit-icon ${data.audit.ssl_status === 'Secure' ? 'safe' : 'warn'}"></span>
+                    <span class="sp-audit-label">SSL/TLS Security:</span>
+                    <span class="sp-audit-val">${data.audit.ssl_status}</span>
+                </div>
+                <div class="sp-audit-item">
+                    <span class="sp-audit-icon ${data.audit.privacy_policy.includes('Clear') ? 'safe' : 'warn'}"></span>
+                    <span class="sp-audit-label">Privacy Policy:</span>
+                    <span class="sp-audit-val">${data.audit.privacy_policy}</span>
+                </div>
+                <div class="sp-audit-item">
+                    <span class="sp-audit-icon ${data.audit.trackers_count < 5 ? 'safe' : 'warn'}"></span>
+                    <span class="sp-audit-label">Trackers Found:</span>
+                    <span class="sp-audit-val">${data.audit.trackers_count}</span>
+                </div>
+            </div>
+            <div class="sp-actions">
+                <button class="sp-full-report-btn">View Full Report</button>
+            </div>
+        `;
+    } else if (data.stats.total === 0) {
         overlay.innerHTML = `
             <div class="sp-overlay-header">
                 <div class="sp-brand">📊 SentimentPulse</div>
@@ -405,9 +494,12 @@ function showInPageResults(data) {
 
     document.body.appendChild(overlay);
 
-    document.getElementById('sp-download-csv').onclick = () => {
-        downloadCSV(data.analysis);
-    };
+    const downloadBtn = document.getElementById('sp-download-csv');
+    if (downloadBtn) {
+        downloadBtn.onclick = () => {
+            downloadCSV(data.analysis);
+        };
+    }
 }
 
 function downloadCSV(analysis) {

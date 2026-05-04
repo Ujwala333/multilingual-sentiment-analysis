@@ -14,7 +14,13 @@
                 <img src="../icons/logo.png" alt="Logo" class="logo">
                 <h1>Sentiment<span>Pulse</span></h1>
             </div>
-            <div class="status-badge" id="platform-badge">Detecting...</div>
+            <div class="header-badges">
+                <div class="status-badge" id="platform-badge">Detecting...</div>
+                <div class="connection-status" id="connection-status">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Checking Link...</span>
+                </div>
+            </div>
         </header>
 
         <main>
@@ -114,6 +120,14 @@
                         </div>
                         <h3>Safety Report</h3>
                         <p id="safety-report">Analysis incoming...</p>
+                        
+                        <div class="audit-details-area">
+                            <h4>Audit Details:</h4>
+                            <div id="audit-items" class="audit-items">
+                                <!-- Audit items will be injected here -->
+                            </div>
+                        </div>
+
                         <div class="risks-area">
                             <h4>Detected Risks:</h4>
                             <ul id="risks-list"></ul>

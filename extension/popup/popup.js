@@ -16,7 +16,30 @@ const insightText = document.getElementById('insight-text');
 const summaryText = document.getElementById('summary-text');
 const repliesList = document.getElementById('replies-list');
 
-const BACKEND_URL = 'http://127.0.0.1:3000/api/analyze';
+const BACKEND_URL = 'http://localhost:3000/api/analyze';
+const HEALTH_URL = 'http://localhost:3000/health';
+
+async function checkConnection() {
+    const statusEl = document.getElementById('connection-status');
+    const statusText = statusEl.querySelector('.status-text');
+    
+    try {
+        const res = await fetch(HEALTH_URL);
+        if (res.ok) {
+            statusEl.className = 'connection-status connected';
+            statusText.innerText = 'Linked';
+        } else {
+            throw new Error();
+        }
+    } catch (e) {
+        statusEl.className = 'connection-status disconnected';
+        statusText.innerText = 'No Link';
+    }
+}
+
+// Initial check
+checkConnection();
+setInterval(checkConnection, 10000); // Check every 10s
 
 // Tab Logic
 const tabBtns = document.querySelectorAll('.tab-btn');
@@ -58,7 +81,8 @@ analyzeBtn.addEventListener('click', async () => {
             }
 
             try {
-                const analysisResult = await callBackend(response.comments, response.isSocial);
+                const finalComments = response.metadata ? [...response.comments, `METADATA: ${JSON.stringify(response.metadata)}`] : response.comments;
+                const analysisResult = await callBackend(finalComments, response.isSocial);
                 renderResults(analysisResult);
             } catch (error) {
                 console.error(error);
@@ -186,6 +210,38 @@ function renderSafetyResults(data) {
     badgeEl.innerText = data.trust_level;
     badgeEl.className = `trust-badge ${data.trust_level.toLowerCase()}`;
     reportEl.innerText = data.safety_report;
+
+    // Detailed Audit Items
+    const auditContainer = document.getElementById('audit-items');
+    if (auditContainer && data.audit) {
+        auditContainer.innerHTML = `
+            <div class="audit-item">
+                <span class="audit-icon ${data.audit.dark_patterns === 0 ? 'safe' : 'warn'}"></span>
+                <span class="audit-label">Dark Patterns Detected:</span>
+                <span class="audit-val">${data.audit.dark_patterns}</span>
+            </div>
+            <div class="audit-item">
+                <span class="audit-icon ${data.audit.malicious_links === 'None' ? 'safe' : 'warn'}"></span>
+                <span class="audit-label">Malicious Links:</span>
+                <span class="audit-val">${data.audit.malicious_links}</span>
+            </div>
+            <div class="audit-item">
+                <span class="audit-icon ${data.audit.ssl_status === 'Secure' ? 'safe' : 'warn'}"></span>
+                <span class="audit-label">SSL/TLS Security:</span>
+                <span class="audit-val">${data.audit.ssl_status}</span>
+            </div>
+            <div class="audit-item">
+                <span class="audit-icon ${data.audit.privacy_policy.includes('Clear') ? 'safe' : 'warn'}"></span>
+                <span class="audit-label">Privacy Policy:</span>
+                <span class="audit-val">${data.audit.privacy_policy}</span>
+            </div>
+            <div class="audit-item">
+                <span class="audit-icon ${data.audit.trackers_count < 5 ? 'safe' : 'warn'}"></span>
+                <span class="audit-label">Trackers Found:</span>
+                <span class="audit-val">${data.audit.trackers_count}</span>
+            </div>
+        `;
+    }
 
     risksEl.innerHTML = '';
     if (data.risks && data.risks.length > 0) {

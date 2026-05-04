@@ -60,13 +60,60 @@ h1 span {
     color: var(--primary);
 }
 
+.header-badges {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
 .status-badge {
     font-size: 0.7rem;
-    padding: 4px 8px;
+    padding: 4px 10px;
     background: var(--card-bg);
     border: 1px solid var(--card-border);
     border-radius: 20px;
     color: var(--text-dim);
+    font-weight: 500;
+}
+
+.connection-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--text-main);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.3s ease;
+}
+
+.connection-status.connected {
+    border-color: rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.1);
+}
+
+.connection-status.disconnected {
+    border-color: rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.1);
+}
+
+.status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #94a3b8;
+}
+
+.connected .status-dot {
+    background: var(--pos-color);
+    box-shadow: 0 0 8px var(--pos-color);
+}
+
+.disconnected .status-dot {
+    background: var(--neg-color);
 }
 
 main {
@@ -432,6 +479,68 @@ footer p {
 
 #risks-list li::before {
     content: "⚠️ ";
+}
+
+/* Audit Items Styles */
+.audit-details-area {
+    margin: 20px 0;
+}
+
+.audit-details-area h4 {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+}
+
+.audit-items {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.audit-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+}
+
+.audit-icon {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.audit-icon.safe::after {
+    content: '✓';
+    color: var(--pos-color);
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.audit-icon.warn::after {
+    content: '!';
+    color: var(--neg-color);
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.audit-label {
+    flex: 1;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+}
+
+.audit-val {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-main);
 }
 
 /* Thematic Clusters Styles */

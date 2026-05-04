@@ -44,15 +44,18 @@ async function generateWithRetry(content, isSocial, retryCount = 0) {
             Instructions: 
             1. Analyze ALL provided comments to detect the overall consensus.
             2. Classify each comment as "positive", "negative", or "neutral".
-            3. HANDLE sarcasm, slang, and code-switching (e.g., Telugu+English) with high precision.
-            4. GROUP the comments into 3-5 "thematic_clusters" (e.g., "Product Quality", "Pricing", "Customer Support").
+            3. HANDLE sarcasm, slang, and code-switching (e.g., Telugu+English, Hindi+English) with high precision.
+            4. GROUP the comments into 3-5 "thematic_clusters" (e.g., "Product Quality", "Pricing").
             5. For each cluster, provide a "sentiment_summary".
-            6. Suggest 3 "smart_replies" that address the most common themes. IMPORTANT: The "original_comment" MUST be an exact quote selected directly from the provided Comments array.
+            6. Suggest 3 "smart_replies" that address the most common themes. 
+               - TONE: Use "slang", "hype", and "emojis" appropriate for social media (e.g., "🔥", "💯", "LFG", "Op", "Next level").
+               - LANGUAGE: Match the dominant language of the comments (e.g., if comments are in Telugu slang, reply with Telugu slang).
+               - IMPORTANT: The "original_comment" MUST be an exact quote selected directly from the provided Comments array.
 
             Format: 
             {
               "analysis": [{"comment": "text", "sentiment": "positive|negative|neutral"}],
-              "overall_summary": "A high-level overview of the feedback.",
+              "overall_summary": "A deep, detailed high-level overview of the feedback consensus.",
               "thematic_clusters": [
                 {"topic": "string", "count": number, "sentiment_summary": "string"}
               ],
@@ -65,23 +68,34 @@ async function generateWithRetry(content, isSocial, retryCount = 0) {
         prompt = `
             Task: Advanced Website Safety & Trustworthiness Audit
             Instructions:
-            1. Analyze the website text for security risks, bias, and credibility.
-            2. Determine a "safety_score" (0-100).
-            3. Identify "dark_patterns" (e.g., fake scarcity, manipulative language).
+            1. Analyze the website text and metadata for security risks, bias, and credibility.
+            2. Determine an "overall_safety_score" (0-100).
+            3. Audit the following specific metrics:
+               - "dark_patterns": Count of manipulative language/UI patterns (e.g., fake scarcity, shaming).
+               - "malicious_links": Status of outgoing links (None|Few|Many Suspicious).
+               - "ssl_status": Is the site using valid HTTPS? (Secure|Insecure).
+               - "privacy_policy": Is the policy clear and fair? (Clear & Fair|Vague|Missing).
+               - "trackers_count": Estimated number of tracking scripts/cookies.
             4. Provide a "trust_level" (Safe|Caution|Risky) and a detailed "safety_report".
             5. Summarize the main purpose of the site in 2 sentences.
 
             Format:
             {
-              "safety_score": number,
+              "overall_safety_score": number,
               "safety_report": "string",
               "trust_level": "string",
-              "dark_patterns": ["string"],
+              "audit_details": {
+                "dark_patterns": number,
+                "malicious_links": "string",
+                "ssl_status": "string",
+                "privacy_policy": "string",
+                "trackers_count": number
+              },
               "site_summary": "string",
               "risks": ["string"]
             }
             Respond ONLY with valid JSON.
-            Website Content: ${JSON.stringify(content)}
+            Website Content & Metadata: ${JSON.stringify(content)}
         `;
     }
 
@@ -141,10 +155,12 @@ app.post('/api/analyze', async (req, res) => {
         } else {
             res.json({
                 mode: "general",
-                safety_score: data.safety_score,
+                safety_score: data.overall_safety_score,
                 safety_report: data.safety_report,
+                audit: data.audit_details,
                 risks: data.risks || [],
-                trust_level: data.trust_level
+                trust_level: data.trust_level,
+                summary: data.site_summary
             });
         }
     } catch (error) {
