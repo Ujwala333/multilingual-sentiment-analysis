@@ -4,12 +4,6 @@
 
 ---
 
-### 🌐 Live Production API
-**Endpoint**: [https://multilingual-sentiment-analysis-17on.onrender.com](https://multilingual-sentiment-analysis-17on.onrender.com/health)  
-**Status**: ![Active](https://img.shields.io/badge/Status-Active-brightgreen)
-
----
-
 ## ✨ Key Features
 
 ### 1. 🌍 Expert Multilingual Analysis
@@ -23,6 +17,22 @@ A sleek, glassmorphic interface that provides:
 *   **AI Insights**: High-level summaries of the consensus.
 *   **Thematic Clusters**: Automatically groups comments into topics (e.g., "Product Quality", "Pricing").
 *   **Smart Replies**: AI-generated reply suggestions that match the tone and language of your audience.
+
+## 📸 How it Works (Demos)
+
+### 1. Social Media Sentiment (Reddit Example)
+Analyze complex discussions in real-time. The AI handles slang, sarcasm, and multi-language consensus.
+![Reddit Analysis Demo](assets/reddit_analysis.png)
+
+### 2. Website Safety Audit (Risky vs. Safe)
+Instantly audit any website for security risks, dark patterns, and trustworthiness.
+
+| **Risky Site Audit (e.g., Piracy/Mirror Sites)** | **Safe Site Audit (e.g., E-commerce/Official Sites)** |
+| :--- | :--- |
+| ![Risky Site Audit](assets/safety_audit_risky.png) | ![Safe Site Audit](assets/safety_audit_safe.png) |
+| *Detects dark patterns, malicious links, and missing policies.* | *Verifies SSL, privacy protocols, and overall trust.* |
+
+---
 
 ### 3. 🛡️ Website Safety & Trust Audit
 Not just for social media! Use it on any website to detect:
