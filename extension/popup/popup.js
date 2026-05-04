@@ -16,8 +16,8 @@ const insightText = document.getElementById('insight-text');
 const summaryText = document.getElementById('summary-text');
 const repliesList = document.getElementById('replies-list');
 
-const BACKEND_URL = 'http://localhost:3000/api/analyze';
-const HEALTH_URL = 'http://localhost:3000/health';
+const BACKEND_URL = 'https://multilingual-sentiment-analysis-17on.onrender.com/api/analyze';
+const HEALTH_URL = 'https://multilingual-sentiment-analysis-17on.onrender.com/health';
 
 async function checkConnection() {
     const statusEl = document.getElementById('connection-status');

@@ -1,4 +1,4 @@
-const BACKEND_URL = 'http://localhost:3000/api/analyze';
+const BACKEND_URL = 'https://multilingual-sentiment-analysis-17on.onrender.com/api/analyze';
 
 chrome.runtime.onInstalled.addListener(() => {
     console.log("SentimentPulse Extension Installed Successfully");
