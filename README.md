@@ -4,6 +4,12 @@
 
 ---
 
+### 🌐 Live Production API
+**Endpoint**: [https://multilingual-sentiment-analysis-17on.onrender.com](https://multilingual-sentiment-analysis-17on.onrender.com/health)  
+**Status**: ![Active](https://img.shields.io/badge/Status-Active-brightgreen)
+
+---
+
 ## ✨ Key Features
 
 ### 1. 🌍 Expert Multilingual Analysis
