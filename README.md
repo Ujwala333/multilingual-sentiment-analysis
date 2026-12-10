@@ -1,6 +1,6 @@
 # 📊 Sentiment Pulse AI
 
-**Sentiment Pulse** is a professional-grade Chrome Extension designed for real-time multilingual sentiment analysis and website safety auditing. Powered by **Google Gemini AI**, it transforms messy social media comments and website data into actionable insights with a stunning, premium UI.
+Sentiment Pulse** is a professional-grade Chrome Extension designed for real-time multilingual sentiment analysis and website safety auditing. Powered by **Google Gemini AI**, it transforms messy social media comments and website data into actionable insights with a stunning, premium UI.
 
 ---
 
